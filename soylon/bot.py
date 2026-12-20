@@ -379,18 +379,19 @@ class Bot:
 
     async def send(
         self, room_id: str, text: str, formatted_body: str | None = None
-    ) -> None:
+    ) -> str:
         content = {"msgtype": "m.text", "body": text}
         if formatted_body is not None:
             content.update(
                 format="org.matrix.custom.html", formatted_body=formatted_body
             )
-        await self.client.room_send(
+        response = await self.client.room_send(
             room_id=room_id,
             message_type="m.room.message",
             content=content,
         )
         logger.info("Sent text to %s", room_id)
+        return response.event_id
 
     async def send_file(
         self,
@@ -398,7 +399,7 @@ class Bot:
         data: str | Path | bytes,
         filename: str | None = None,
         mimetype: str | None = None,
-    ) -> None:
+    ) -> str:
         """Upload a file (path or bytes) and send it to a room.
 
         Images, audio and video are sent as such, anything else as a file.
@@ -439,20 +440,21 @@ class Bot:
             content["file"] = {**keys, "url": response.content_uri}
         else:
             content["url"] = response.content_uri
-        await self.client.room_send(
+        response = await self.client.room_send(
             room_id=room_id, message_type="m.room.message", content=content
         )
         logger.info("Sent %s %r to %s", msgtype, filename, room_id)
+        return response.event_id
 
     async def send_figure(
         self, room_id: str, figure, filename: str = "figure.png", **savefig_kwargs
-    ) -> None:
+    ) -> str:
         """Render a matplotlib figure and send it as an image."""
         buffer = io.BytesIO()
         figure.savefig(
             buffer, format=Path(filename).suffix.lstrip(".") or "png", **savefig_kwargs
         )
-        await self.send_file(room_id, buffer.getvalue(), filename)
+        return await self.send_file(room_id, buffer.getvalue(), filename)
 
     async def _sync_with_reconnect(self) -> None:
         """Run sync_forever, retrying with exponential backoff on connection errors."""

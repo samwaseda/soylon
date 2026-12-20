@@ -633,6 +633,17 @@ class TestBot(unittest.TestCase):
         content = bot.client.room_send.call_args.kwargs["content"]
         self.assertEqual((content["msgtype"], content["body"]), ("m.file", "notes.txt"))
 
+    def test_send_helpers_return_message_id(self):
+        bot = self._upload_bot()
+        bot.client.room_send.return_value = SimpleNamespace(event_id="$sent")
+
+        self.assertEqual(asyncio.run(bot.send(ROOM.room_id, "hello")), "$sent")
+        self.assertEqual(
+            asyncio.run(bot.send_file(ROOM.room_id, b"abc", "cat.png")), "$sent"
+        )
+        figure = SimpleNamespace(savefig=lambda buf, format: buf.write(b"PNGDATA"))
+        self.assertEqual(asyncio.run(bot.send_figure(ROOM.room_id, figure)), "$sent")
+
     def test_send_file_size_limit_boundary(self):
         bot = self._upload_bot()
         bot.max_file_size = 3
